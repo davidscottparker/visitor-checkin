@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Visitor Check-in">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Visitor Check-in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* One calm, single-task screen per step; staff tools tucked behind a PIN. */
+:root {
+  --bg: #f2f5f7;
+  --surface: #ffffff;
+  --ink: #12222c;
+  --muted: #5b6b75;
+  --line: #d6dee3;
+  --accent: #0b6e7f;
+  --accent-ink: #ffffff;
+  --ok: #1d7a46;
+  --warn: #a15c00;
+  --bad: #b3261e;
+  --font-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e171c; --surface: #16232a; --ink: #e6eef2; --muted: #93a5af;
+    --line: #2a3a43; --accent: #4cc3d6; --accent-ink: #062229;
+    --ok: #5fcf8e; --warn: #f0b24a; --bad: #ff8a80; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body);
+  font-size: 18px; line-height: 1.45; -webkit-text-size-adjust: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font-size: clamp(32px, 6vw, 48px); line-height: 1.05; }
+h2 { font-size: 24px; }
+p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.app { min-height: 100%; display: flex; flex-direction: column; }
+.wrap { width: 100%; max-width: 640px; margin: 0 auto; padding: 24px 20px; flex: 1; display: flex; flex-direction: column; gap: 24px; justify-content: center; }
+.wrap.wide { max-width: 860px; justify-content: flex-start; }
+.site { color: var(--accent); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 14px; }
+.lead { color: var(--muted); }
+
+form { display: flex; flex-direction: column; gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+label { font-weight: 600; font-size: 16px; }
+.consent { align-items: flex-start; font-weight: 600; font-size: 17px; }
+.consent input { margin-top: 2px; flex: none; }
+input[type=text], input[type=email], input[type=tel], input[type=password], input[type=number], select {
+  width: 100%; min-height: 56px; padding: 12px 16px; border-radius: 12px;
+  border: 2px solid var(--line); background: var(--surface);
+}
+input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(11,110,127,.3); }
+.btn {
+  min-height: 56px; padding: 12px 24px; border-radius: 14px; border: 2px solid transparent;
+  font-weight: 700; cursor: pointer; background: var(--accent); color: var(--accent-ink);
+}
+.btn:active { transform: translateY(1px); }
+.btn.secondary { background: transparent; color: var(--ink); border-color: var(--line); }
+.btn.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
+.btn.small { min-height: 40px; padding: 6px 14px; font-size: 15px; border-radius: 10px; }
+.notice { font-size: 14px; color: var(--muted); padding: 12px 14px; border-left: 4px solid var(--line); background: var(--surface); border-radius: 0 8px 8px 0; }
+.error { color: var(--bad); font-weight: 600; font-size: 15px; min-height: 1.4em; }
+
+.done { text-align: center; align-items: center; }
+.tick { width: 96px; height: 96px; border-radius: 50%; background: var(--ok); display: grid; place-items: center; }
+.tick svg { width: 52px; height: 52px; stroke: #fff; fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+
+.foot { display: flex; justify-content: flex-end; padding: 12px 20px; }
+.link { background: none; border: none; color: var(--muted); font-size: 14px; cursor: pointer; padding: 10px; min-height: 44px; }
+
+/* staff */
+.bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.tabs { display: flex; gap: 6px; background: var(--surface); padding: 5px; border-radius: 14px; border: 1px solid var(--line); }
+.tab { flex: 1; min-height: 44px; border: none; background: transparent; border-radius: 10px; font-weight: 700; cursor: pointer; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+.stats { display: flex; flex-wrap: wrap; gap: 12px; }
+.stat { flex: 1 1 120px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.stat b { display: block; font-family: var(--font-display); font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 14px; }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.row { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.row .who { font-weight: 700; }
+.row .meta { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.pill { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1px solid currentColor; }
+.pill.on { color: var(--ok); }
+.pill.off { color: var(--muted); }
+.empty { color: var(--muted); padding: 24px; text-align: center; border: 2px dashed var(--line); border-radius: 14px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 520px) { .grid2 { grid-template-columns: 1fr; } body { font-size: 17px; } }
+.check { display: flex; gap: 12px; align-items: center; min-height: 44px; }
+.check input { width: 24px; height: 24px; accent-color: var(--accent); }
+.section { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+textarea.csv { width: 100%; min-height: 120px; border-radius: 10px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); padding: 10px; font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) { .tick { animation: pop .35s ease-out; } @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Visitor: check in -->
+  <main id="v-in" class="wrap">
+    <div>
+      <p class="site">Visitor Registration</p>
+      <h1>Welcome to Malpas Village Hall</h1>
+    </div>
+    <form id="inForm" autocomplete="off" novalidate>
+      <div class="grid2">
+        <div class="field">
+          <label for="fFirst">First name</label>
+          <input id="fFirst" type="text" autocapitalize="words" autocomplete="off" required>
+        </div>
+        <div class="field">
+          <label for="fLast">Last name</label>
+          <input id="fLast" type="text" autocapitalize="words" autocomplete="off" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="fEmail">Email address</label>
+        <input id="fEmail" type="email" inputmode="email" autocapitalize="none" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="fMobile">Mobile number</label>
+        <input id="fMobile" type="tel" inputmode="tel" autocomplete="off">
+      </div>
+      <label class="check consent"><input type="checkbox" id="fConsent"> Please inform me about future events at Malpas Village Hall.</label>
+      <p class="error" id="inErr" role="alert"></p>
+      <button class="btn" type="submit">Submit</button>
+    </form>
+    <p class="notice" id="privacy"></p>
+  </main>
+
+  <!-- Visitor: confirmation -->
+  <main id="v-done" class="wrap done" hidden>
+    <div class="tick" aria-hidden="true"><svg viewBox="0 0 52 52"><path d="M12 27l9 9 19-20"/></svg></div>
+    <h1 id="doneTitle">You're signed in</h1>
+    <p class="lead">Thank you for visiting Malpas Village Hall.</p>
+    <button class="btn secondary" id="doneBtn" type="button">Done</button>
+  </main>
+
+  <!-- Staff: PIN -->
+  <main id="v-pin" class="wrap" hidden>
+    <div><p class="site">Staff</p><h1>Enter PIN</h1></div>
+    <form id="pinForm" autocomplete="off">
+      <div class="field">
+        <label for="fPin">PIN</label>
+        <input id="fPin" type="password" inputmode="numeric" autocomplete="off">
+      </div>
+      <p class="error" id="pinErr" role="alert"></p>
+      <button class="btn" type="submit">Unlock</button>
+      <button class="btn secondary" type="button" id="pinCancel">Back</button>
+    </form>
+  </main>
+
+  <!-- Staff: console -->
+  <main id="v-staff" class="wrap wide" hidden>
+    <div class="bar">
+      <div><p class="site">Staff</p><h2>Visitor register</h2></div>
+      <button class="btn secondary small" id="lockBtn" type="button">Lock and return</button>
+    </div>
+    <p class="notice" id="backupMsg" role="status"></p>
+    <div class="stats">
+      <div class="stat"><b id="sOn">0</b><span>on site now</span></div>
+      <div class="stat"><b id="sToday">0</b><span>signed in today</span></div>
+      <div class="stat"><b id="sAll">0</b><span>records stored</span></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="on" aria-selected="true">On site</button>
+      <button class="tab" role="tab" data-tab="log" aria-selected="false">Log</button>
+      <button class="tab" role="tab" data-tab="set" aria-selected="false">Settings</button>
+    </div>
+    <section id="t-on" class="list"></section>
+    <section id="t-log" class="list" hidden></section>
+    <section id="t-set" hidden class="list">
+      <div class="section">
+        <h2>Back up</h2>
+        <p class="lead" style="font-size:15px">Records are kept on this phone. Back them up before you leave: Share backup lets you send the file to Mail, Notes or Files.</p>
+        <div class="grid2">
+          <button class="btn" id="shareBtn" type="button">Share backup</button>
+          <button class="btn secondary" id="dlBtn" type="button">Download CSV</button>
+        </div>
+        <button class="btn secondary" id="copyBtn" type="button">Copy CSV</button>
+        <textarea class="csv" id="csvBox" readonly hidden aria-label="CSV data"></textarea>
+        <p class="error" id="expMsg" role="status"></p>
+      </div>
+      <div class="section">
+        <h2>Mailchimp</h2>
+        <p class="lead" style="font-size:15px">Makes a file you can import into your Mailchimp audience (Audience, then Import contacts). People who ticked the event news box get the tag "Wants event news".</p>
+        <div class="field">
+          <label for="mcWho">Include</label>
+          <select id="mcWho">
+            <option value="all">Everyone</option>
+            <option value="consent">Only people who ticked the event news box</option>
+          </select>
+        </div>
+        <div class="grid2">
+          <button class="btn secondary" id="mcDlBtn" type="button">Download for Mailchimp</button>
+          <button class="btn secondary" id="mcCopyBtn" type="button">Copy for Mailchimp</button>
+        </div>
+        <p class="notice">Only people who ticked the box have agreed to marketing emails. When you import everyone, choose to import them as non-subscribed and email only the tagged group.</p>
+        <p class="error" id="mcMsg" role="status"></p>
+      </div>
+      <div class="section">
+        <h2>Privacy</h2>
+        <div class="field">
+          <label for="sRet">Delete records after</label>
+          <select id="sRet">
+            <option value="1">1 day</option>
+            <option value="7">7 days</option>
+            <option value="30">30 days</option>
+            <option value="90">90 days</option>
+            <option value="365">1 year</option>
+          </select>
+        </div>
+        <div class="field"><label for="sPin">New PIN (4 to 8 digits)</label><input id="sPin" type="password" inputmode="numeric" placeholder="Leave blank to keep current"></div>
+        <p class="error" id="setMsg" role="status"></p>
+        <button class="btn" id="saveSet" type="button">Save settings</button>
+        <button class="btn danger" id="wipeBtn" type="button">Delete all records</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="foot" id="foot"><button class="link" id="staffBtn" type="button">Staff</button></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* Home screen icon, drawn here so the page is a single file. */
+  try {
+    var ic = document.createElement("canvas"); ic.width = ic.height = 180;
+    var x = ic.getContext("2d");
+    x.fillStyle = "#0b6e7f"; x.fillRect(0, 0, 180, 180);
+    x.strokeStyle = "#ffffff"; x.lineWidth = 16; x.lineCap = "round"; x.lineJoin = "round";
+    x.beginPath(); x.moveTo(48, 94); x.lineTo(78, 124); x.lineTo(134, 58); x.stroke();
+    var lk = document.createElement("link"); lk.rel = "apple-touch-icon"; lk.href = ic.toDataURL("image/png");
+    document.head.appendChild(lk);
+  } catch (e) {}
+
+  var KEY = "visitor-checkin-v1";
+  var DEFAULTS = { pin: "1234", retention: 30, site: "Malpas Village Hall" };
+  var data = { settings: Object.assign({}, DEFAULTS), visits: [], lastBackup: 0 };
+  var storageOk = true, doneTimer = null, activeTab = "on", wipeArmed = false, hadLocal = false;
+
+  function $(id) { return document.getElementById(id); }
+
+  /* Storage: every change is written to localStorage AND IndexedDB, so losing one still leaves the other. */
+  var idb = null;
+  function idbOpen(cb) {
+    try {
+      var r = indexedDB.open("visitor-checkin", 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore("kv"); };
+      r.onsuccess = function () { idb = r.result; cb(); };
+      r.onerror = function () { cb(); };
+      r.onblocked = function () { cb(); };
+    } catch (e) { cb(); }
+  }
+  function idbPut() {
+    if (!idb) return;
+    try { idb.transaction("kv", "readwrite").objectStore("kv").put(JSON.stringify(data), "data"); } catch (e) {}
+  }
+  function idbGet(cb) {
+    if (!idb) return cb(null);
+    try {
+      var q = idb.transaction("kv", "readonly").objectStore("kv").get("data");
+      q.onsuccess = function () { cb(q.result || null); };
+      q.onerror = function () { cb(null); };
+    } catch (e) { cb(null); }
+  }
+  function applyStored(p, fromIdb) {
+    if (!p) return;
+    if (!hadLocal || fromIdb === false) data.settings = Object.assign({}, DEFAULTS, p.settings || {});
+    var have = {};
+    data.visits.forEach(function (v) { have[v.id] = v; });
+    (Array.isArray(p.visits) ? p.visits : []).forEach(function (v) {
+      if (!v || !v.id) return;
+      if (!have[v.id]) { data.visits.push(v); have[v.id] = v; }
+      else if (v.out && !have[v.id].out) have[v.id].out = v.out;
+    });
+    if (p.lastBackup && p.lastBackup > data.lastBackup) data.lastBackup = p.lastBackup;
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) { hadLocal = true; applyStored(JSON.parse(raw), false); }
+    } catch (e) { storageOk = false; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); storageOk = true; }
+    catch (e) { storageOk = false; }
+    idbPut();
+  }
+  function purge() {
+    var cutoff = Date.now() - data.settings.retention * 86400000;
+    var before = data.visits.length;
+    data.visits = data.visits.filter(function (v) { return v.in >= cutoff; });
+    if (data.visits.length !== before) save();
+  }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function fmtTime(t) { return new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); }
+  function fmtDate(t) { return new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); }
+  function sameDay(a, b) { return new Date(a).toDateString() === new Date(b).toDateString(); }
+
+  function show(id) {
+    ["v-in", "v-done", "v-pin", "v-staff"].forEach(function (v) { $(v).hidden = v !== id; });
+    $("foot").hidden = id !== "v-in";
+    window.scrollTo(0, 0);
+  }
+
+  /* visitor screen */
+  function applySettings() {
+    var s = data.settings;
+    $("privacy").textContent = "We collect your name, email address and mobile number to keep a record of visitors and for fire safety. We will only tell you about future events if you tick the box above. Only the organisers can see this list, and sign-in records are deleted after " +
+      s.retention + (s.retention === 1 ? " day." : " days.");
+  }
+
+  function resetForm() {
+    $("inForm").reset();
+    $("inErr").textContent = "";
+  }
+
+  $("inForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var first = $("fFirst").value.trim(), last = $("fLast").value.trim();
+    if (!first) { $("inErr").textContent = "Please enter your first name."; $("fFirst").focus(); return; }
+    if (!last) { $("inErr").textContent = "Please enter your last name."; $("fLast").focus(); return; }
+    var email = $("fEmail").value.trim(), mobile = $("fMobile").value.trim();
+    if (!email) { $("inErr").textContent = "Please enter your email address."; $("fEmail").focus(); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      $("inErr").textContent = "That email address doesn't look right. Please check it."; $("fEmail").focus(); return;
+    }
+    if (mobile && !/^[+\d][\d\s()\-]{6,}$/.test(mobile)) {
+      $("inErr").textContent = "That mobile number doesn't look right. Check it or leave it blank."; $("fMobile").focus(); return;
+    }
+    var consent = $("fConsent").checked;
+    data.visits.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      first: first, last: last, name: first + " " + last,
+      email: email, mobile: mobile,
+      consent: consent,
+      in: Date.now(), out: null
+    });
+    save();
+    resetForm();
+    $("doneTitle").textContent = "Thanks, " + first + ". Enjoy your visit.";
+    show("v-done");
+    clearTimeout(doneTimer);
+    doneTimer = setTimeout(backToStart, 6000);
+  });
+
+  function backToStart() { clearTimeout(doneTimer); resetForm(); show("v-in"); $("fFirst").focus(); }
+  $("doneBtn").addEventListener("click", backToStart);
+
+  /* staff access */
+  $("staffBtn").addEventListener("click", function () { $("fPin").value = ""; $("pinErr").textContent = ""; show("v-pin"); $("fPin").focus(); });
+  $("pinCancel").addEventListener("click", function () { show("v-in"); });
+  $("pinForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if ($("fPin").value === data.settings.pin) { $("fPin").value = ""; openStaff(); }
+    else { $("pinErr").textContent = "Wrong PIN. Try again."; $("fPin").value = ""; }
+  });
+  $("lockBtn").addEventListener("click", function () { wipeArmed = false; show("v-in"); });
+
+  function openStaff() { purge(); renderStaff(); fillSettings(); show("v-staff"); }
+
+  $("v-staff").querySelectorAll(".tab").forEach(function (b) {
+    b.addEventListener("click", function () { activeTab = b.dataset.tab; renderStaff(); });
+  });
+
+  function renderBackup() {
+    var lb = data.lastBackup, fresh = data.visits.filter(function (v) { return !lb || v.in > lb || (v.out && v.out > lb); }).length;
+    var t;
+    if (!data.visits.length) t = "No records yet.";
+    else if (!lb) t = "Not backed up yet. Records are only on this phone. Use Share backup in Settings.";
+    else t = "Last backup " + fmtDate(lb) + " " + fmtTime(lb) + ". " + (fresh ? fresh + " new or changed since then." : "Nothing new since then.");
+    if (!storageOk) t += " This browser is not keeping records, so back up often.";
+    $("backupMsg").textContent = t;
+  }
+
+  function renderStaff() {
+    var visits = data.visits.slice().sort(function (a, b) { return b.in - a.in; });
+    var onsite = visits.filter(function (v) { return !v.out; });
+    $("sOn").textContent = onsite.length;
+    $("sToday").textContent = visits.filter(function (v) { return sameDay(v.in, Date.now()); }).length;
+    $("sAll").textContent = visits.length;
+    renderBackup();
+
+    document.querySelectorAll(".tab").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.tab === activeTab)); });
+    $("t-on").hidden = activeTab !== "on";
+    $("t-log").hidden = activeTab !== "log";
+    $("t-set").hidden = activeTab !== "set";
+
+    var on = $("t-on"); on.textContent = "";
+    if (!onsite.length) on.appendChild(el("p", "empty", "Nobody is signed in right now."));
+    onsite.forEach(function (v) {
+      var r = el("div", "row"), left = el("div");
+      left.appendChild(el("div", "who", v.name));
+      left.appendChild(el("div", "meta", [v.mobile, "in " + fmtTime(v.in)].filter(Boolean).join(" · ")));
+      var b = el("button", "btn small", "Sign out");
+      b.type = "button";
+      b.addEventListener("click", function () { v.out = Date.now(); save(); renderStaff(); });
+      r.appendChild(left); r.appendChild(b); on.appendChild(r);
+    });
+
+    var log = $("t-log"); log.textContent = "";
+    if (!visits.length) log.appendChild(el("p", "empty", "No records yet."));
+    visits.forEach(function (v) {
+      var r = el("div", "row"), left = el("div");
+      left.appendChild(el("div", "who", v.name));
+      left.appendChild(el("div", "meta", [v.email, v.mobile].filter(Boolean).join(" · ")));
+      left.appendChild(el("div", "meta", v.consent ? "Wants event news" : "No event news"));
+      left.appendChild(el("div", "meta", fmtDate(v.in) + " · in " + fmtTime(v.in) + (v.out ? " · out " + fmtTime(v.out) : "")));
+      r.appendChild(left);
+      r.appendChild(el("span", "pill " + (v.out ? "off" : "on"), v.out ? "Left" : "On site"));
+      log.appendChild(r);
+    });
+  }
+
+  function fillSettings() {
+    var s = data.settings;
+    $("sRet").value = String(s.retention);
+    $("sPin").value = ""; $("setMsg").textContent = ""; $("expMsg").textContent = ""; $("mcMsg").textContent = ""; $("csvBox").hidden = true;
+    $("wipeBtn").textContent = "Delete all records"; wipeArmed = false;
+  }
+
+  $("saveSet").addEventListener("click", function () {
+    var pin = $("sPin").value.trim();
+    if (pin && !/^\d{4,8}$/.test(pin)) { $("setMsg").textContent = "The PIN must be 4 to 8 digits."; return; }
+    var s = data.settings;
+    s.retention = parseInt($("sRet").value, 10) || 30;
+    if (pin) s.pin = pin;
+    save(); purge(); applySettings(); renderStaff();
+    $("sPin").value = "";
+    $("setMsg").textContent = "Settings saved.";
+  });
+
+  /* export */
+  function csvCell(v) {
+    v = String(v == null ? "" : v);
+    if (/^[=+\-@\t\r]/.test(v) && !/^\+[\d\s()\-]+$/.test(v)) v = "'" + v;
+    return '"' + v.replace(/"/g, '""') + '"';
+  }
+  function toCsv(rows) { return rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n"); }
+  function buildCsv() {
+    var rows = [["First name", "Last name", "Email address", "Mobile number", "Wants news of future events", "Signed in", "Signed out"]];
+    data.visits.slice().sort(function (a, b) { return a.in - b.in; }).forEach(function (v) {
+      rows.push([v.first || v.name, v.last || "", v.email, v.mobile || "", v.consent ? "Yes" : "No", new Date(v.in).toLocaleString("en-GB"), v.out ? new Date(v.out).toLocaleString("en-GB") : ""]);
+    });
+    return toCsv(rows);
+  }
+  function buildMcCsv() {
+    var only = $("mcWho").value === "consent";
+    var rows = [["Email Address", "First Name", "Last Name", "Phone number", "Tags"]];
+    data.visits.slice().sort(function (a, b) { return a.in - b.in; }).forEach(function (v) {
+      if (only && !v.consent) return;
+      var tags = ["Visitor"];
+      if (v.consent) tags.push("Wants event news");
+      rows.push([v.email, v.first || v.name, v.last || "", v.mobile || "", tags.join(",")]);
+    });
+    return toCsv(rows);
+  }
+  function stamp() { return new Date().toISOString().slice(0, 10); }
+  function markBackup() { data.lastBackup = Date.now(); save(); renderBackup(); }
+  function showBox(text, msgId, msg) {
+    var b = $("csvBox"); b.value = text; b.hidden = false; b.focus(); b.select(); $(msgId).textContent = msg;
+  }
+  function saveFile(name, text) {
+    var blob = new Blob([text], { type: "text/csv" });
+    var url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+  }
+  function copyText(text, ok, fail) {
+    try { navigator.clipboard.writeText(text).then(ok, fail); } catch (e) { fail(); }
+  }
+  function needData(msgId) {
+    if (!data.visits.length) { $(msgId).textContent = "No records to export yet."; return false; }
+    return true;
+  }
+
+  $("dlBtn").addEventListener("click", function () {
+    $("expMsg").textContent = "";
+    if (!needData("expMsg")) return;
+    try { saveFile("visitor-log-" + stamp() + ".csv", buildCsv()); markBackup(); $("expMsg").textContent = "Downloaded. If nothing happened, use Share backup instead."; }
+    catch (e) { showBox(buildCsv(), "expMsg", "Select the text above and copy it."); }
+  });
+  $("copyBtn").addEventListener("click", function () {
+    $("expMsg").textContent = "";
+    if (!needData("expMsg")) return;
+    var csv = buildCsv();
+    copyText(csv, function () { markBackup(); $("expMsg").textContent = "Copied."; },
+      function () { showBox(csv, "expMsg", "Select the text above and copy it."); });
+  });
+  $("shareBtn").addEventListener("click", function () {
+    $("expMsg").textContent = "";
+    if (!needData("expMsg")) return;
+    var csv = buildCsv(), name = "visitor-log-" + stamp() + ".csv";
+    var p = null;
+    try {
+      if (navigator.canShare && window.File) {
+        var f = new File([csv], name, { type: "text/csv" });
+        if (navigator.canShare({ files: [f] })) p = navigator.share({ files: [f], title: "Visitor log" });
+      }
+      if (!p && navigator.share) p = navigator.share({ title: "Visitor log", text: csv });
+    } catch (e) { p = null; }
+    if (!p) { showBox(csv, "expMsg", "Sharing isn't available here. Select the text above and copy it."); return; }
+    p.then(function () { markBackup(); $("expMsg").textContent = "Shared."; },
+      function (err) { if (!err || err.name !== "AbortError") showBox(csv, "expMsg", "Sharing didn't work. Select the text above and copy it."); });
+  });
+
+  $("mcDlBtn").addEventListener("click", function () {
+    $("mcMsg").textContent = "";
+    if (!needData("mcMsg")) return;
+    try { saveFile("mailchimp-import-" + stamp() + ".csv", buildMcCsv()); markBackup(); $("mcMsg").textContent = "Downloaded. If nothing happened, use Copy for Mailchimp."; }
+    catch (e) { showBox(buildMcCsv(), "mcMsg", "Select the text above and copy it."); }
+  });
+  $("mcCopyBtn").addEventListener("click", function () {
+    $("mcMsg").textContent = "";
+    if (!needData("mcMsg")) return;
+    var csv = buildMcCsv();
+    copyText(csv, function () { $("mcMsg").textContent = "Copied. Paste it into Mailchimp's paste-in import or save it as a .csv file."; },
+      function () { showBox(csv, "mcMsg", "Select the text above and copy it."); });
+  });
+
+  $("wipeBtn").addEventListener("click", function () {
+    if (!wipeArmed) { wipeArmed = true; $("wipeBtn").textContent = "Tap again to delete everything"; return; }
+    data.visits = []; save(); wipeArmed = false; $("wipeBtn").textContent = "Delete all records"; $("setMsg").textContent = "All records deleted."; renderStaff();
+  });
+
+  load(); purge(); applySettings(); show("v-in");
+  // Ask the browser to keep this site's data, and mirror everything into IndexedDB too.
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  idbOpen(function () {
+    idbGet(function (raw) {
+      if (raw) { try { applyStored(JSON.parse(raw), true); } catch (e) {} }
+      purge(); save(); applySettings();
+      if (!$("v-staff").hidden) renderStaff();
+    });
+  });
+  // Keep the sheet from lingering on screen: if someone walks away mid-entry, clear it.
+  var idle;
+  function armIdle() { clearTimeout(idle); idle = setTimeout(function () { if (!$("v-in").hidden) resetForm(); }, 120000); }
+  ["input", "touchstart", "click"].forEach(function (ev) { document.addEventListener(ev, armIdle, { passive: true }); });
+})();
+</script>
+</body>
+</html>
